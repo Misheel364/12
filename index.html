@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FitAI — Таны хувийн хувцасны зөвлөгч</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Bebas+Neue&family=Noto+Sans+Mongolian&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #2a2a3a;
+    --accent: #ff3c6e;
+    --accent2: #00f5c8;
+    --accent3: #7c3aed;
+    --text: #f0f0fa;
+    --muted: #6b6b8a;
+    --glow: rgba(255,60,110,0.3);
+    --glow2: rgba(0,245,200,0.2);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background */
+  body::before {
+    content:'';
+    position:fixed; inset:0; z-index:0;
+    background:
+      radial-gradient(ellipse 60% 40% at 20% 20%, rgba(124,58,237,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 80% 80%, rgba(255,60,110,0.1) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 60% 10%, rgba(0,245,200,0.07) 0%, transparent 60%);
+    pointer-events:none;
+    animation: bgPulse 8s ease-in-out infinite alternate;
+  }
+
+  @keyframes bgPulse {
+    0% { opacity:0.7; }
+    100% { opacity:1; }
+  }
+
+  /* Grid lines */
+  body::after {
+    content:'';
+    position:fixed; inset:0; z-index:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events:none;
+  }
+
+  /* ===== HEADER ===== */
+  header {
+    position: relative; z-index:10;
+    display: flex; align-items:center; justify-content:space-between;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    background: rgba(10,10,15,0.8);
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 0 20px var(--glow));
+  }
+
+  .logo span { color: var(--accent2); }
+
+  .nav-badge {
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight:600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 var(--glow); }
+    50% { box-shadow: 0 0 20px 4px var(--glow); }
+  }
+
+  /* ===== MAIN LAYOUT ===== */
+  main {
+    position: relative; z-index:5;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 0;
+    min-height: calc(100vh - 80px);
+  }
+
+  /* ===== LEFT PANEL — Camera ===== */
+  .cam-panel {
+    padding: 40px;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction:column; gap:24px;
+  }
+
+  .section-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.2rem;
+    letter-spacing: 2px;
+    line-height: 1.1;
+  }
+
+  .section-title .highlight {
+    background: linear-gradient(135deg, var(--accent), #ff8c42);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* Camera container */
+  .camera-wrap {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 2px solid var(--border);
+    background: #0d0d14;
+    aspect-ratio: 3/4;
+    max-height: 420px;
+    transition: border-color 0.3s;
+  }
+
+  .camera-wrap.active {
+    border-color: var(--accent2);
+    box-shadow: 0 0 30px var(--glow2);
+  }
+
+  #videoEl {
+    width:100%; height:100%;
+    object-fit:cover;
+    display:none;
+    transform: scaleX(-1);
+  }
+
+  #canvasEl {
+    width:100%; height:100%;
+    object-fit:cover;
+    display:none;
+    position:absolute; inset:0;
+  }
+
+  .cam-placeholder {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:100%; gap:16px;
+    color: var(--muted);
+  }
+
+  .cam-icon {
+    width:80px; height:80px;
+    border: 2px dashed var(--border);
+    border-radius: 50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:2rem;
+    animation: spin 10s linear infinite;
+  }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  /* Scan overlay */
+  .scan-overlay {
+    position:absolute; inset:0;
+    display:none;
+    pointer-events:none;
+    z-index:10;
+  }
+
+  .scan-overlay.active { display:block; }
+
+  .scan-line {
+    position:absolute; left:0; right:0;
+    height:3px;
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+    animation: scanMove 2s ease-in-out infinite;
+    box-shadow: 0 0 20px var(--accent2);
+  }
+
+  @keyframes scanMove {
+    0% { top:0; opacity:0; }
+    10% { opacity:1; }
+    90% { opacity:1; }
+    100% { top:100%; opacity:0; }
+  }
+
+  .corner {
+    position:absolute; width:20px; height:20px;
+    border-color: var(--accent2); border-style:solid;
+    opacity:0.8;
+  }
+  .corner.tl { top:12px; left:12px; border-width:2px 0 0 2px; }
+  .corner.tr { top:12px; right:12px; border-width:2px 2px 0 0; }
+  .corner.bl { bottom:12px; left:12px; border-width:0 0 2px 2px; }
+  .corner.br { bottom:12px; right:12px; border-width:0 2px 2px 0; }
+
+  /* Keypoint dots overlay canvas */
+  #keypointCanvas {
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    pointer-events:none; z-index:9;
+    display:none;
+  }
+
+  /* Camera controls */
+  .cam-controls { display:flex; gap:12px; }
+
+  .btn {
+    flex:1;
+    padding: 14px 20px;
+    border-radius: 12px;
+    border: none;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+    position:relative; overflow:hidden;
+  }
+
+  .btn::after {
+    content:'';
+    position:absolute; inset:0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+    opacity:0;
+    transition: opacity 0.2s;
+  }
+
+  .btn:hover::after { opacity:1; }
+  .btn:active { transform:scale(0.97); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #ff8c42);
+    color: white;
+    box-shadow: 0 4px 20px var(--glow);
+  }
+
+  .btn-primary:hover { box-shadow: 0 6px 30px var(--glow); transform:translateY(-1px); }
+
+  .btn-secondary {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .btn-accent {
+    background: linear-gradient(135deg, var(--accent2), #00c9a7);
+    color: #0a0a0f;
+  }
+
+  /* Height input */
+  .height-input-wrap {
+    display:flex; align-items:center; gap:12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px 4px 4px 16px;
+    transition: border-color 0.2s;
+  }
+
+  .height-input-wrap:focus-within { border-color: var(--accent2); }
+
+  .height-input-wrap label {
+    font-size:0.875rem; color:var(--muted); white-space:nowrap;
+  }
+
+  .height-input-wrap input {
+    flex:1; background:transparent; border:none; outline:none;
+    color:var(--text); font-family:'Space Grotesk',sans-serif;
+    font-size:1rem; font-weight:600;
+    text-align:right;
+  }
+
+  .height-unit {
+    background: var(--border);
+    padding: 10px 14px;
+    border-radius: 9px;
+    font-size:0.875rem; font-weight:600;
+    color:var(--accent2);
+  }
+
+  /* ===== RIGHT PANEL — Results ===== */
+  .result-panel {
+    padding: 40px;
+    display: flex; flex-direction:column; gap:24px;
+    overflow-y:auto;
+  }
+
+  .result-header {
+    display:flex; align-items:center; justify-content:space-between;
+  }
+
+  /* Status chip */
+  .status-chip {
+    display:flex; align-items:center; gap:8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size:0.75rem; color:var(--muted);
+  }
+
+  .status-dot {
+    width:8px; height:8px; border-radius:50%;
+    background: var(--muted);
+    transition: all 0.3s;
+  }
+
+  .status-dot.ready { background:var(--accent2); box-shadow:0 0 8px var(--accent2); }
+  .status-dot.scanning { background:var(--accent); animation:blink 0.5s ease-in-out infinite; }
+
+  @keyframes blink {
+    0%,100%{opacity:1;} 50%{opacity:0.3;}
+  }
+
+  /* Body silhouette card */
+  .body-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    display:grid;
+    grid-template-columns: 100px 1fr;
+    gap:20px;
+    align-items:center;
+    transition: border-color 0.3s;
+  }
+
+  .body-card.filled { border-color: var(--accent2); }
+
+  .silhouette {
+    display:flex; align-items:center; justify-content:center;
+    font-size:5rem;
+    line-height:1;
+    filter: drop-shadow(0 0 20px rgba(0,245,200,0.3));
+    transition: all 0.3s;
+  }
+
+  .body-type-info h3 {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:1.8rem; letter-spacing:2px;
+    background: linear-gradient(135deg, var(--text), var(--accent2));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  }
+
+  .body-type-info p {
+    font-size:0.85rem; color:var(--muted); margin-top:6px; line-height:1.5;
+  }
+
+  /* ===== BIG SIZE CARDS ===== */
+  .size-cards-big {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .size-card-big {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 16px 22px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    cursor: default;
+  }
+
+  .scb-glow {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255,60,110,0.15), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+  }
+
+  .size-card-big.filled .scb-glow { opacity: 1; }
+
+  .size-card-big.filled {
+    border-color: rgba(255,60,110,0.5);
+    box-shadow: 0 8px 32px rgba(255,60,110,0.15), 0 0 0 1px rgba(255,60,110,0.1);
+    transform: translateY(-2px);
+  }
+
+  .scb-icon {
+    font-size: 2.4rem;
+    margin-bottom: 10px;
+    display: block;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.4));
+    transition: transform 0.3s;
+  }
+
+  .size-card-big.filled .scb-icon { transform: scale(1.1); }
+
+  .scb-type {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .size-card-big.filled .scb-type { color: rgba(255,60,110,0.7); }
+
+  .scb-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.2rem;
+    letter-spacing: 3px;
+    line-height: 1;
+    color: var(--muted);
+    transition: all 0.4s;
+    margin-bottom: 8px;
+  }
+
+  .size-card-big.filled .scb-value {
+    color: var(--accent);
+    filter: drop-shadow(0 0 16px var(--glow));
+  }
+
+  .scb-sub {
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.4;
+    min-height: 20px;
+    transition: color 0.3s;
+  }
+
+  .size-card-big.filled .scb-sub { color: rgba(240,240,250,0.5); }
+
+  @keyframes sizePop {
+    0% { transform: translateY(-2px) scale(0.85); opacity: 0; }
+    70% { transform: translateY(-2px) scale(1.05); }
+    100% { transform: translateY(-2px) scale(1); opacity: 1; }
+  }
+
+  .size-card-big.filled { animation: sizePop 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+
+  /* Size guide tooltip row */
+  .size-guide-row {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    margin-top: 4px;
+  }
+
+  .size-guide-tag {
+    background: rgba(255,60,110,0.08);
+    border: 1px solid rgba(255,60,110,0.2);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    color: rgba(255,60,110,0.8);
+    font-weight: 500;
+  }
+
+  /* Keep old size-card for reference but hide */
+  .size-cards { display:none; }
+  .measurements-grid { display:none; }
+  .measure-card { display:none; }
+
+  /* Outfit suggestions — redesigned */
+  .outfit-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    transition: border-color 0.3s;
+  }
+
+  .outfit-section.filled { border-color: rgba(124,58,237,0.4); }
+
+  .outfit-header {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:18px;
+  }
+
+  .outfit-title {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:1.4rem; letter-spacing:2px;
+  }
+
+  .ai-badge {
+    display:flex; align-items:center; gap:6px;
+    background: linear-gradient(135deg, rgba(124,58,237,0.2), rgba(255,60,110,0.2));
+    border: 1px solid rgba(124,58,237,0.4);
+    border-radius:20px;
+    padding:4px 12px;
+    font-size:0.7rem; font-weight:600; letter-spacing:1px;
+    color:var(--accent3);
+    text-transform:uppercase;
+  }
+
+  .outfit-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .outfit-item {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    transition: all 0.3s;
+    opacity: 0.35;
+  }
+
+  .outfit-item.active {
+    opacity: 1;
+    border-color: rgba(124,58,237,0.35);
+    background: rgba(124,58,237,0.04);
+  }
+
+  .outfit-item.active:hover {
+    border-color: rgba(124,58,237,0.6);
+    background: rgba(124,58,237,0.08);
+    transform: translateX(3px);
+  }
+
+  .outfit-item-left {
+    flex-shrink: 0;
+    width: 48px; height: 48px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(124,58,237,0.15), rgba(255,60,110,0.1));
+    border: 1px solid rgba(124,58,237,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+  }
+
+  .outfit-item-body { flex: 1; min-width: 0; }
+
+  .outfit-item-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--text);
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .outfit-tag {
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(124,58,237,0.2);
+    color: rgba(168,139,250,0.9);
+    border: 1px solid rgba(124,58,237,0.25);
+  }
+
+  .outfit-item-desc {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.55;
+    margin-bottom: 8px;
+  }
+
+  .outfit-item.active .outfit-item-desc { color: rgba(240,240,250,0.75); }
+
+  .outfit-pieces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .outfit-piece {
+    background: rgba(0,245,200,0.06);
+    border: 1px solid rgba(0,245,200,0.15);
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 0.7rem;
+    color: rgba(0,245,200,0.8);
+    font-weight: 500;
+  }
+
+  @keyframes outfitIn {
+    0%  { opacity:0; transform: translateY(12px); }
+    100%{ opacity:1; transform: translateY(0); }
+  }
+
+  .outfit-item.active { animation: outfitIn 0.4s ease-out; }
+
+  /* Music visualizer */
+  .music-bar {
+    display:flex; align-items:center; gap:10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-top: auto;
+  }
+
+  .music-icon { font-size:1.1rem; }
+
+  .music-info { flex:1; }
+  .music-title { font-size:0.8rem; font-weight:600; }
+  .music-sub { font-size:0.7rem; color:var(--muted); }
+
+  .visualizer {
+    display:flex; align-items:center; gap:3px; height:24px;
+  }
+
+  .vis-bar {
+    width:3px; border-radius:2px;
+    background: linear-gradient(180deg, var(--accent2), var(--accent));
+    animation: visBounce var(--dur, 0.8s) ease-in-out infinite alternate;
+  }
+
+  @keyframes visBounce {
+    0% { height:4px; opacity:0.5; }
+    100% { height:var(--h, 20px); opacity:1; }
+  }
+
+  /* Loading state */
+  .analyzing-overlay {
+    display:none;
+    position:absolute; inset:0;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter:blur(4px);
+    border-radius: 18px;
+    flex-direction:column; align-items:center; justify-content:center;
+    gap:16px; z-index:20;
+  }
+
+  .analyzing-overlay.show { display:flex; }
+
+  .analyze-spinner {
+    width:48px; height:48px;
+    border-radius:50%;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent2);
+    animation: rotate 0.8s linear infinite;
+  }
+
+  @keyframes rotate { to { transform:rotate(360deg); } }
+
+  .analyze-text {
+    font-size:0.85rem; color:var(--accent2); font-weight:600; letter-spacing:1px;
+    animation: textFade 1.5s ease-in-out infinite;
+  }
+
+  @keyframes textFade {
+    0%,100%{opacity:0.5;} 50%{opacity:1;}
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+  /* Responsive */
+  @media(max-width:900px) {
+    main { grid-template-columns:1fr; }
+    .cam-panel { border-right:none; border-bottom:1px solid var(--border); }
+    header { padding:16px 20px; }
+    .cam-panel, .result-panel { padding:24px 20px; }
+  }
+
+  /* Floating particles */
+  .particle {
+    position:fixed;
+    pointer-events:none;
+    border-radius:50%;
+    z-index:1;
+    animation: float linear infinite;
+  }
+
+  @keyframes float {
+    0% { transform:translateY(100vh) rotate(0deg); opacity:0; }
+    10% { opacity:0.6; }
+    90% { opacity:0.6; }
+    100% { transform:translateY(-10vh) rotate(720deg); opacity:0; }
+  }
+
+  /* Auto-detected stats bar */
+  .auto-stats-bar {
+    display:grid; grid-template-columns:repeat(3,1fr); gap:10px;
+  }
+
+  .auto-stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display:flex; align-items:center; gap:10px;
+    transition: all 0.4s;
+    position:relative;
+  }
+
+  .auto-stat.detected {
+    border-color: var(--accent2);
+    background: rgba(0,245,200,0.05);
+    box-shadow: 0 0 16px rgba(0,245,200,0.1);
+  }
+
+  .auto-stat-icon { font-size:1.4rem; flex-shrink:0; }
+
+  .auto-stat-info { flex:1; min-width:0; }
+
+  .auto-stat-label {
+    font-size:0.6rem; color:var(--muted);
+    letter-spacing:1.5px; text-transform:uppercase;
+  }
+
+  .auto-stat-val {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:1.3rem; letter-spacing:1px;
+    color:var(--muted);
+    transition: color 0.3s;
+    white-space:nowrap;
+  }
+
+  .auto-stat.detected .auto-stat-val { color:var(--accent2); }
+
+  .auto-stat-badge {
+    background: linear-gradient(135deg, var(--accent3), var(--accent));
+    color:white; font-size:0.55rem; font-weight:700;
+    padding:2px 6px; border-radius:6px;
+    letter-spacing:1px;
+    position:absolute; top:8px; right:8px;
+  }
+
+  /* Scanning pulse on stat cards */
+  @keyframes statPulse {
+    0%,100%{opacity:0.4;} 50%{opacity:1;}
+  }
+  .auto-stat.scanning .auto-stat-val {
+    animation: statPulse 0.6s ease-in-out infinite;
+    color:var(--accent);
+  }
+
+  /* Tab switcher */
+  .tab-switcher {
+    display:flex; gap:4px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+  }
+
+  .tab-btn {
+    flex:1; padding:9px 14px;
+    border:none; border-radius:9px;
+    font-family:'Space Grotesk',sans-serif;
+    font-size:0.8rem; font-weight:600;
+    cursor:pointer; transition:all 0.2s;
+    background:transparent; color:var(--muted);
+    letter-spacing:0.3px;
+  }
+
+  .tab-btn.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    color:white;
+    box-shadow: 0 2px 12px var(--glow);
+  }
+
+  .tab-btn:not(.active):hover { color:var(--text); }
+
+  /* Upload drop zone */
+  .upload-zone {
+    border-radius: 20px;
+    border: 2px dashed var(--border);
+    background: #0d0d14;
+    aspect-ratio: 3/4;
+    max-height: 420px;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:14px; cursor:pointer;
+    transition: all 0.3s;
+    position:relative; overflow:hidden;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent2);
+    background: rgba(0,245,200,0.04);
+    box-shadow: 0 0 30px var(--glow2);
+  }
+
+  .upload-zone.has-image {
+    border-style: solid;
+    border-color: var(--accent2);
+  }
+
+  .upload-icon {
+    width:72px; height:72px;
+    border-radius:50%;
+    background: rgba(0,245,200,0.08);
+    border: 2px solid rgba(0,245,200,0.2);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.8rem;
+    transition: transform 0.3s;
+  }
+
+  .upload-zone:hover .upload-icon { transform:scale(1.1); }
+
+  .upload-text { font-size:0.9rem; font-weight:600; color:var(--text); }
+  .upload-sub { font-size:0.75rem; color:var(--muted); }
+
+  .upload-formats {
+    display:flex; gap:6px; flex-wrap:wrap; justify-content:center;
+  }
+
+  .fmt-tag {
+    background: rgba(124,58,237,0.15);
+    border: 1px solid rgba(124,58,237,0.3);
+    border-radius:6px; padding:2px 8px;
+    font-size:0.65rem; font-weight:600;
+    color: var(--accent3); letter-spacing:1px;
+    text-transform:uppercase;
+  }
+
+  #uploadFileInput { display:none; }
+
+  /* Uploaded image preview */
+  #uploadedPreview {
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    object-fit:cover;
+    display:none;
+    border-radius:18px;
+  }
+
+  .upload-overlay-btns {
+    position:absolute; bottom:12px; right:12px;
+    display:none; gap:8px;
+  }
+
+  .upload-zone.has-image .upload-overlay-btns { display:flex; }
+
+  .overlay-btn {
+    padding:6px 12px; border-radius:8px; border:none;
+    font-size:0.75rem; font-weight:600; cursor:pointer;
+    font-family:'Space Grotesk',sans-serif;
+    transition:all 0.2s;
+  }
+
+  .overlay-btn-danger { background:rgba(255,60,110,0.85); color:white; }
+  .overlay-btn-danger:hover { background:var(--accent); }
+
+  .tip-box {
+    background: rgba(0,245,200,0.05);
+    border: 1px solid rgba(0,245,200,0.15);
+    border-radius:12px;
+    padding:12px 16px;
+    font-size:0.8rem;
+    color:var(--muted);
+    line-height:1.6;
+    display:flex; gap:10px; align-items:flex-start;
+  }
+
+  .tip-box span { font-size:1rem; flex-shrink:0; }
+
+  /* Number counter animation */
+  @keyframes countUp {
+    0% { opacity:0; transform:translateY(10px); }
+    100% { opacity:1; transform:translateY(0); }
+  }
+
+  .animated-value { animation: countUp 0.4s ease-out; }
+</style>
+</head>
+<body>
+
+<!-- Particles -->
+<div id="particles"></div>
+
+<header>
+  <div class="logo">FIT<span>AI</span></div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="status-chip">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Бэлэн байна</span>
+    </div>
+    <div class="nav-badge">🤖 AI Powered</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- LEFT: Camera / Upload -->
+  <div class="cam-panel">
+    <div>
+      <div class="section-label">📸 Зураг оруулах</div>
+      <div class="section-title">
+        Биеийн <span class="highlight">хэмжээ</span><br>тогтоох
+      </div>
+    </div>
+
+    <!-- Tab switcher -->
+    <div class="tab-switcher">
+      <button class="tab-btn active" id="tabCamera" onclick="switchTab('camera')">📷 Камер</button>
+      <button class="tab-btn" id="tabUpload" onclick="switchTab('upload')">🖼 Зураг оруулах</button>
+    </div>
+
+    <!-- Camera view -->
+    <div id="cameraView">
+      <div class="camera-wrap" id="cameraWrap">
+        <div class="cam-placeholder" id="camPlaceholder">
+          <div class="cam-icon">📷</div>
+          <p style="font-size:0.875rem;text-align:center;">Камераа асаагаад<br>биеэ бүтнээр харуулна уу</p>
+        </div>
+
+        <video id="videoEl" autoplay playsinline muted></video>
+        <canvas id="canvasEl"></canvas>
+        <canvas id="keypointCanvas"></canvas>
+
+        <div class="scan-overlay" id="scanOverlay">
+          <div class="scan-line"></div>
+          <div class="corner tl"></div>
+          <div class="corner tr"></div>
+          <div class="corner bl"></div>
+          <div class="corner br"></div>
+        </div>
+
+        <div class="analyzing-overlay" id="analyzingOverlay">
+          <div class="analyze-spinner"></div>
+          <div class="analyze-text" id="analyzeText">Биеийг хэмжиж байна...</div>
+        </div>
+      </div>
+
+      <div class="cam-controls" style="margin-top:12px;">
+        <button class="btn btn-primary" id="startBtn" onclick="startCamera()">📷 Камер нээх</button>
+        <button class="btn btn-accent" id="captureBtn" onclick="captureAndAnalyze()" disabled>⚡ Хэмжих</button>
+      </div>
+    </div>
+
+    <!-- Upload view -->
+    <div id="uploadView" style="display:none;">
+      <div class="upload-zone" id="uploadZone"
+        onclick="document.getElementById('uploadFileInput').click()"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event)">
+
+        <img id="uploadedPreview" alt="preview">
+
+        <div id="uploadPlaceholder" style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+          <div class="upload-icon">🖼</div>
+          <div>
+          <div class="upload-text">Зургаа чирж оруулна уу</div>
+            <div class="upload-sub" style="text-align:center;margin-top:4px;">эсвэл дарж файл сонгоно уу</div>
+          </div>
+          <div class="upload-formats">
+            <span class="fmt-tag">JPG</span>
+            <span class="fmt-tag">PNG</span>
+            <span class="fmt-tag">WEBP</span>
+            <span class="fmt-tag">HEIC</span>
+          </div>
+          <div style="font-size:0.72rem;color:var(--muted);text-align:center;max-width:180px;line-height:1.5;">
+            Бүтэн биеийн тод зураг оруулна уу — AI автоматаар шинжилнэ
+          </div>
+        </div>
+
+        <div class="upload-overlay-btns">
+        <button class="overlay-btn overlay-btn-danger" onclick="clearUpload(event)">✕ Устгах</button>
+        </div>
+      </div>
+
+      <input type="file" id="uploadFileInput" accept="image/*" onchange="handleFileSelect(event)">
+
+      <div style="margin-top:12px;">
+        <button class="btn btn-accent" id="analyzeUploadBtn" onclick="analyzeUploadedImage()" disabled style="width:100%;">⚡ AI-аар шинжлэх</button>
+      </div>
+
+      <!-- Upload analyzing overlay (separate) -->
+      <div class="analyzing-overlay" id="analyzingOverlay2" style="display:none;position:fixed;inset:0;border-radius:0;z-index:100;">
+        <div class="analyze-spinner"></div>
+        <div class="analyze-text" id="analyzeText2">Зургийг шинжлэж байна...</div>
+      </div>
+    </div>
+
+    <!-- Auto-detected stats -->
+    <div class="auto-stats-bar" id="autoStatsBar">
+      <div class="auto-stat" id="autoHeight">
+        <div class="auto-stat-icon">📏</div>
+        <div class="auto-stat-info">
+          <div class="auto-stat-label">Өндөр</div>
+          <div class="auto-stat-val" id="autoHeightVal">— см</div>
+        </div>
+        <div class="auto-stat-badge">AI</div>
+      </div>
+      <div class="auto-stat" id="autoWeight">
+        <div class="auto-stat-icon">⚖️</div>
+        <div class="auto-stat-info">
+          <div class="auto-stat-label">Жин</div>
+          <div class="auto-stat-val" id="autoWeightVal">— кг</div>
+        </div>
+        <div class="auto-stat-badge">AI</div>
+      </div>
+      <div class="auto-stat" id="autoBMI">
+        <div class="auto-stat-icon">💪</div>
+        <div class="auto-stat-info">
+          <div class="auto-stat-label">BMI</div>
+          <div class="auto-stat-val" id="autoBMIVal">—</div>
+        </div>
+        <div class="auto-stat-badge">AI</div>
+      </div>
+    </div>
+
+    <div class="tip-box">
+      <span>🤖</span>
+      <div>
+        AI <strong style="color:var(--accent2);">өндөр, жин, BMI</strong>-г зургаас автоматаар тодорхойлно. Биеэ бүтнээр харуулсан тод зураг оруулах тусам үр дүн илүү нарийн гарна!
+      </div>
+    </div>
+
+    <!-- Music player -->
+    <div class="music-bar">
+      <span class="music-icon">🎵</span>
+      <div class="music-info">
+        <div class="music-title">Style Scanner Beat</div>
+        <div class="music-sub">FitAI Vibe Mix</div>
+      </div>
+      <div class="visualizer" id="visualizer"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Results -->
+  <div class="result-panel">
+    <div class="result-header">
+      <div>
+        <div class="section-label">🎯 Үр дүн</div>
+        <div class="section-title" style="font-size:1.8rem;">Таны <span class="highlight">профайл</span></div>
+      </div>
+    </div>
+
+    <!-- Body type card -->
+    <div class="body-card" id="bodyCard">
+      <div class="silhouette" id="silhouetteIcon">🚶</div>
+      <div class="body-type-info">
+        <h3 id="bodyTypeName">Скан хийгдээгүй</h3>
+        <p id="bodyTypeDesc">Зургаа оруулаад шинжлүүлснээр таны биеийн төрх болон хувцасны зөвлөмж энд гарна.</p>
+      </div>
+    </div>
+
+    <!-- Size recommendations — big cards -->
+    <div>
+      <div class="section-label" style="margin-bottom:14px;">🏷️ Хувцасны хэмжээ</div>
+      <div class="size-cards-big">
+        <div class="size-card-big" id="sc-shirt">
+          <div class="scb-glow"></div>
+          <div class="scb-icon">👔</div>
+          <div class="scb-type">Цамц</div>
+          <div class="scb-value" id="sv-shirt">?</div>
+          <div class="scb-sub" id="ss-shirt">Шинжилгээ хүлээгдэж байна</div>
+        </div>
+        <div class="size-card-big" id="sc-pants">
+          <div class="scb-glow"></div>
+          <div class="scb-icon">👖</div>
+          <div class="scb-type">Өмд</div>
+          <div class="scb-value" id="sv-pants">?</div>
+          <div class="scb-sub" id="ss-pants">Шинжилгээ хүлээгдэж байна</div>
+        </div>
+        <div class="size-card-big" id="sc-jacket">
+          <div class="scb-glow"></div>
+          <div class="scb-icon">🧥</div>
+          <div class="scb-type">Цув</div>
+          <div class="scb-value" id="sv-jacket">?</div>
+          <div class="scb-sub" id="ss-jacket">Шинжилгээ хүлээгдэж байна</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Outfit suggestions -->
+    <div class="outfit-section" id="outfitSection">
+      <div class="outfit-header">
+        <div class="outfit-title">✨ AI Санал болгосон хувцас</div>
+        <div class="ai-badge">✦ AI Зөвлөгч</div>
+      </div>
+      <div class="outfit-grid" id="outfitGrid">
+        <div class="outfit-item">
+          <div class="outfit-item-icon">👕</div>
+          <div class="outfit-item-text"><strong>Casual Look</strong>Скан хийсний дараа...</div>
+        </div>
+        <div class="outfit-item">
+          <div class="outfit-item-icon">👔</div>
+          <div class="outfit-item-text"><strong>Office Look</strong>Скан хийсний дараа...</div>
+        </div>
+        <div class="outfit-item">
+          <div class="outfit-item-icon">🧥</div>
+          <div class="outfit-item-text"><strong>Street Style</strong>Скан хийсний дараа...</div>
+        </div>
+        <div class="outfit-item">
+          <div class="outfit-item-icon">🎽</div>
+          <div class="outfit-item-text"><strong>Sport Look</strong>Скан хийсний дараа...</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Audio context for music -->
+<script>
+// ===== TAB SWITCHING =====
+function switchTab(tab){
+  const cameraView = document.getElementById('cameraView');
+  const uploadView = document.getElementById('uploadView');
+  const tabCamera = document.getElementById('tabCamera');
+  const tabUpload = document.getElementById('tabUpload');
+
+  if(tab==='camera'){
+    cameraView.style.display='block';
+    uploadView.style.display='none';
+    tabCamera.classList.add('active');
+    tabUpload.classList.remove('active');
+  } else {
+    cameraView.style.display='none';
+    uploadView.style.display='block';
+    tabCamera.classList.remove('active');
+    tabUpload.classList.add('active');
+    startMusic();
+  }
+}
+
+// ===== DRAG & DROP =====
+function handleDragOver(e){
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.add('dragover');
+}
+
+function handleDragLeave(e){
+  document.getElementById('uploadZone').classList.remove('dragover');
+}
+
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if(file && file.type.startsWith('image/')) loadImageFile(file);
+}
+
+function handleFileSelect(e){
+  const file = e.target.files[0];
+  if(file) loadImageFile(file);
+}
+
+let uploadedImageData = null;
+
+function loadImageFile(file){
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    uploadedImageData = e.target.result;
+    const preview = document.getElementById('uploadedPreview');
+    const placeholder = document.getElementById('uploadPlaceholder');
+    const zone = document.getElementById('uploadZone');
+
+    preview.src = uploadedImageData;
+    preview.style.display = 'block';
+    placeholder.style.display = 'none';
+    zone.classList.add('has-image');
+    document.getElementById('analyzeUploadBtn').disabled = false;
+    document.getElementById('analyzeUploadBtn').textContent = '⚡ Дахин шинжлэх';
+
+    // Автоматаар шинжлэх
+    analyzeUploadedImage();
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearUpload(e){
+  e.stopPropagation();
+  uploadedImageData = null;
+  const preview = document.getElementById('uploadedPreview');
+  const placeholder = document.getElementById('uploadPlaceholder');
+  const zone = document.getElementById('uploadZone');
+  preview.src=''; preview.style.display='none';
+  placeholder.style.display='flex';
+  zone.classList.remove('has-image');
+  document.getElementById('analyzeUploadBtn').disabled=true;
+  document.getElementById('uploadFileInput').value='';
+}
+
+// ===== ANALYZE UPLOADED IMAGE =====
+async function analyzeUploadedImage(){
+  if(!uploadedImageData) return;
+
+  const analyzing = document.getElementById('analyzingOverlay2');
+  analyzing.style.display='flex';
+
+  ['autoHeight','autoWeight','autoBMI'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.remove('detected'); el.classList.add('scanning');
+  });
+  document.getElementById('autoHeightVal').textContent='хэмжиж байна...';
+  document.getElementById('autoWeightVal').textContent='тооцоолж байна...';
+  document.getElementById('autoBMIVal').textContent='тооцоолж байна...';
+  setStatus('scanning','Зураг шинжлэж байна...');
+
+  const texts=[
+    'Биеийн өндрийг тодорхойлж байна...',
+    'Жин болон BMI тооцоолж байна...',
+    'Хувцасны хэмжээ гаргаж байна...',
+    'Хувцасны зөвлөмж бэлдэж байна...'
+  ];
+  let ti=0;
+  const textInterval=setInterval(()=>{
+    document.getElementById('analyzeText2').textContent=texts[++ti%texts.length];
+  },1200);
+
+  try {
+    const result = await callClaudeVision(uploadedImageData);
+    clearInterval(textInterval);
+    analyzing.style.display='none';
+
+    ['autoHeight','autoWeight','autoBMI'].forEach(id=>{
+      document.getElementById(id).classList.remove('scanning');
+      document.getElementById(id).classList.add('detected');
+    });
+    document.getElementById('autoHeightVal').textContent=(result.measurements?.height||'—')+' см';
+    document.getElementById('autoWeightVal').textContent=(result.measurements?.weight||'—')+' кг';
+    const bmi=result.measurements?.bmi;
+    document.getElementById('autoBMIVal').textContent=bmi?(bmi+' — '+bmiLabel(bmi)):'—';
+
+    displayResults(result, result.measurements?.height||170);
+    setStatus('ready','Шинжилгээ амжилттай!');
+    document.querySelector('.result-panel').scrollIntoView({behavior:'smooth',block:'start'});
+  } catch(e){
+    clearInterval(textInterval);
+    analyzing.style.display='none';
+    ['autoHeight','autoWeight','autoBMI'].forEach(id=>document.getElementById(id).classList.remove('scanning'));
+    setStatus('','Алдаа гарлаа');
+    alert('AI шинжилгээ хийхэд алдаа гарлаа: '+e.message);
+  }
+}
+
+
+function createParticles() {
+  const container = document.getElementById('particles');
+  const colors = ['rgba(255,60,110,0.4)', 'rgba(0,245,200,0.4)', 'rgba(124,58,237,0.4)'];
+  for(let i=0; i<15; i++){
+    const p = document.createElement('div');
+    p.className='particle';
+    const size = Math.random()*4+2;
+    p.style.cssText=`
+      width:${size}px;height:${size}px;
+      left:${Math.random()*100}%;
+      background:${colors[Math.floor(Math.random()*3)]};
+      animation-duration:${Math.random()*15+10}s;
+      animation-delay:${Math.random()*10}s;
+    `;
+    container.appendChild(p);
+  }
+}
+createParticles();
+
+// ===== MUSIC VISUALIZER =====
+function createVisualizer() {
+  const vis = document.getElementById('visualizer');
+  const bars = [16,10,20,8,18,12,22,6,14,20];
+  bars.forEach((h,i)=>{
+    const bar = document.createElement('div');
+    bar.className='vis-bar';
+    bar.style.cssText=`--h:${h}px;--dur:${0.4+i*0.08}s;animation-delay:${i*0.05}s;`;
+    vis.appendChild(bar);
+  });
+}
+createVisualizer();
+
+// Web Audio API music
+let audioCtx, isPlaying=false;
+let gainNode, analyserNode;
+let oscillators=[], intervals=[];
+
+const notes = [
+  [261.6,1],[329.6,0.5],[392,0.5],[523.3,1],
+  [440,0.5],[349.2,0.5],[392,1],[329.6,0.5],
+  [261.6,0.5],[293.7,1],[349.2,0.5],[440,0.5]
+];
+
+let noteIdx=0;
+function playBeat() {
+  if(!audioCtx) return;
+  const [freq,dur] = notes[noteIdx%notes.length];
+  noteIdx++;
+
+  // Melody
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type='triangle';
+  osc.frequency.value=freq;
+  g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur*0.8);
+  osc.connect(g); g.connect(gainNode);
+  osc.start(); osc.stop(audioCtx.currentTime+dur*0.8);
+
+  // Bass kick
+  if(noteIdx%4===0){
+    const kick = audioCtx.createOscillator();
+    const kg = audioCtx.createGain();
+    kick.frequency.setValueAtTime(150, audioCtx.currentTime);
+    kick.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime+0.15);
+    kg.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    kg.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.2);
+    kick.connect(kg); kg.connect(gainNode);
+    kick.start(); kick.stop(audioCtx.currentTime+0.2);
+  }
+
+  // Hi-hat
+  const bufSize=audioCtx.sampleRate*0.05;
+  const buf=audioCtx.createBuffer(1,bufSize,audioCtx.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1)*0.15;
+  const src=audioCtx.createBufferSource();
+  const hg=audioCtx.createGain();
+  src.buffer=buf;
+  hg.gain.setValueAtTime(0.06, audioCtx.currentTime);
+  hg.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.05);
+  src.connect(hg); hg.connect(gainNode);
+  src.start();
+
+  const interval = dur*1000*0.85;
+  return interval;
+}
+
+function startMusic(){
+  if(!audioCtx){
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value=0.4;
+    gainNode.connect(audioCtx.destination);
+  }
+  if(isPlaying) return;
+  isPlaying=true;
+
+  function scheduleNext(){
+    if(!isPlaying) return;
+    const interval = playBeat();
+    intervals.push(setTimeout(scheduleNext, interval));
+  }
+  scheduleNext();
+}
+
+// Auto-start music on first user interaction
+document.addEventListener('click', function initAudio(){
+  startMusic();
+  document.removeEventListener('click', initAudio);
+}, {once:true});
+
+// ===== CAMERA =====
+let stream=null, videoEl, canvasEl, keypointCanvas;
+videoEl=document.getElementById('videoEl');
+canvasEl=document.getElementById('canvasEl');
+keypointCanvas=document.getElementById('keypointCanvas');
+
+async function startCamera(){
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode:'user', width:640, height:480 }
+    });
+    videoEl.srcObject=stream;
+    videoEl.style.display='block';
+    document.getElementById('camPlaceholder').style.display='none';
+    document.getElementById('cameraWrap').classList.add('active');
+    document.getElementById('captureBtn').disabled=false;
+    document.getElementById('startBtn').textContent='✅ Камер асаагдсан';
+    document.getElementById('startBtn').disabled=true;
+    setStatus('ready','Камер бэлэн');
+    startMusic();
+  } catch(e) {
+    alert('Камер асаахад алдаа гарлаа. Браузерт зөвшөөрөл олгоно уу.\n\n"Жишиг скан" товч дарж туршилтын горимд ашиглаж болно.');
+    document.getElementById('startBtn').textContent='🖼 Жишиг скан';
+    document.getElementById('startBtn').onclick=demoScan;
+    document.getElementById('startBtn').disabled=false;
+  }
+}
+
+function setStatus(type, text){
+  const dot=document.getElementById('statusDot');
+  const txt=document.getElementById('statusText');
+  dot.className='status-dot '+type;
+  txt.textContent=text;
+}
+
+// ===== CAPTURE & ANALYZE =====
+async function captureAndAnalyze(){
+  const overlay = document.getElementById('scanOverlay');
+  const analyzing = document.getElementById('analyzingOverlay');
+
+  // Set stat cards to scanning state
+  ['autoHeight','autoWeight','autoBMI'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.remove('detected');
+    el.classList.add('scanning');
+  });
+  document.getElementById('autoHeightVal').textContent='хэмжиж байна...';
+  document.getElementById('autoWeightVal').textContent='тооцоолж байна...';
+  document.getElementById('autoBMIVal').textContent='тооцоолж байна...';
+
+  overlay.classList.add('active');
+  setStatus('scanning','Скан хийж байна...');
+
+  // Capture frame
+  canvasEl.width=videoEl.videoWidth||640;
+  canvasEl.height=videoEl.videoHeight||480;
+  const ctx2d=canvasEl.getContext('2d');
+  ctx2d.drawImage(videoEl,0,0);
+  const imageData=canvasEl.toDataURL('image/jpeg',0.8);
+
+  await sleep(800);
+  overlay.classList.remove('active');
+  analyzing.style.display='flex';
+
+  const texts=[
+    'Биеийн өндрийг тодорхойлж байна...',
+    'Жин болон BMI тооцоолж байна...',
+    'Хувцасны хэмжээ гаргаж байна...',
+    'Хувцасны зөвлөмж бэлдэж байна...'
+  ];
+  let ti=0;
+  const textInterval=setInterval(()=>{
+    document.getElementById('analyzeText').textContent=texts[++ti%texts.length];
+  },1200);
+
+  try {
+    const result = await callClaudeVision(imageData);
+    clearInterval(textInterval);
+    analyzing.style.display='none';
+
+    // Animate detected stats
+    ['autoHeight','autoWeight','autoBMI'].forEach(id=>{
+      const el=document.getElementById(id);
+      el.classList.remove('scanning');
+      el.classList.add('detected');
+    });
+    document.getElementById('autoHeightVal').textContent=(result.measurements?.height||'—')+' см';
+    document.getElementById('autoWeightVal').textContent=(result.measurements?.weight||'—')+' кг';
+    const bmi=result.measurements?.bmi;
+    document.getElementById('autoBMIVal').textContent=bmi?(bmi+' — '+bmiLabel(bmi)):'—';
+
+    displayResults(result, result.measurements?.height||170);
+    setStatus('ready','Шинжилгээ амжилттай!');
+    drawBodyPoints(keypointCanvas, videoEl.videoWidth||640, videoEl.videoHeight||480, result);
+  } catch(e) {
+    clearInterval(textInterval);
+    analyzing.style.display='none';
+    ['autoHeight','autoWeight','autoBMI'].forEach(id=>document.getElementById(id).classList.remove('scanning'));
+    setStatus('','Алдаа гарлаа');
+    console.error(e);
+    alert('AI шинжилгээ хийхэд алдаа гарлаа: '+e.message);
+  }
+}
+
+function bmiLabel(bmi){
+  if(bmi<18.5) return 'Туранхай';
+  if(bmi<25)   return 'Хэвийн жинтэй';
+  if(bmi<30)   return 'Жин илүүдэлтэй';
+  return 'Таргалалттай';
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// ===== CLAUDE VISION API =====
+async function callClaudeVision(imageData){
+  const base64Data = imageData.split(',')[1];
+
+  const prompt = `You are a professional body analysis AI. Study this person's image carefully and return a precise JSON analysis.
+
+━━━ HEIGHT (REQUIRED — never omit) ━━━
+Estimate using ALL available clues:
+1. Head-to-body ratio: count heads from crown to floor (average adult = 7–7.5 heads tall)
+2. Background objects: door ~200cm, doorknob ~100cm, standard chair seat ~45cm, table ~75cm, bed ~50cm, window sill ~90cm
+3. Limb proportions: arm span ≈ height; inseam ≈ 47% of height
+4. If full body not visible, extrapolate from visible portion
+→ Always return a specific number between 145–205. NEVER return null or omit.
+
+━━━ WEIGHT (REQUIRED — never omit) ━━━
+Estimate BMI visually, then calculate:
+- Very lean / bony: BMI 16–18
+- Slim / thin: BMI 18–20
+- Normal / average: BMI 20–23
+- Slightly fuller: BMI 23–26  
+- Athletic / muscular build: BMI 24–28
+- Heavier / overweight: BMI 28–35
+weight = round(BMI × (height_m)²)
+→ Always return specific numbers. NEVER return null or omit.
+
+━━━ OUTFITS ━━━
+For each of the 4 outfit styles, provide:
+- A clear explanation in natural Mongolian (2–3 sentences)
+- 4–5 specific clothing pieces as an array
+All text in correct, natural Mongolian language.
+
+━━━ BODY TYPE ━━━
+Rectangle=Тэгш өнцөгт | Inverted Triangle=Урвуу гурвалжин | Triangle=Гурвалжин | Hourglass=Цагийн шил | Oval=Зуйван
+bodyTypeDesc: Write 2 clear sentences in natural Mongolian: 1) describe this body shape simply, 2) what clothing styles look best.
+
+━━━ SIZES: XS S M L XL XXL only ━━━
+
+Return ONLY this JSON (no markdown, no extra text):
+{
+  "bodyType": "Rectangle",
+  "bodyTypeMongolian": "Тэгш өнцөгт",
+  "bodyTypeDesc": "Мөр болон ширгэ ойролцоо өргөнтэй, биеийн хэмжээ жигд байдаг биеийн төрх. Давхарласан хувцас, бүс хэрэглэх, хийцтэй блейзер зүсэлт зэрэг нь биед хамгийн сайн тохирно.",
+  "silhouetteEmoji": "🧍",
+  "measurements": {
+    "height": 175,
+    "weight": 72,
+    "bmi": 23.5
+  },
+  "sizes": {
+    "shirt": "M",
+    "pants": "M",
+    "jacket": "M"
+  },
+  "outfits": [
+    {
+      "icon": "👕",
+      "style": "Өдөр тутмын хэв маяг",
+      "tag": "Casual",
+      "desc": "Өдөр тутмын амьдралд тохирсон чөлөөтэй, тав тухтай хэв маяг. Энгийн өнгийн цамц, шулуун өмдтэй хослуулбал гоё харагдана.",
+      "pieces": ["Цагаан эсвэл саарал энгийн цамц", "Шулуун хийцтэй хар өмд", "Цагаан спортын гутал", "Хөнгөн дотуур куртка"]
+    },
+    {
+      "icon": "👔",
+      "style": "Ажлын хэв маяг",
+      "tag": "Office",
+      "desc": "Ажлын орчинд итгэлтэй, ухаалаг харагдахад тохирсон хэв маяг. Нарийн зүсэлттэй хувцас биеийг гоёмсог харагдуулна.",
+      "pieces": ["Цагаан эсвэл цэнхэр дотуур цамц", "Нарийн зүсэлттэй блейзер", "Зуун нугалаасгүй хар өмд", "Арьсан гутал"]
+    },
+    {
+      "icon": "🧥",
+      "style": "Гудамжны хэв маяг",
+      "tag": "Street",
+      "desc": "Орчин үеийн хотын залуучуудын хэв маяг. Өргөн хийцтэй хувцас, тод өнгийн нэмэлт дагалдахуур биеийн онцлогийг тодотгоно.",
+      "pieces": ["Oversized цамц эсвэл худик", "Өргөн хийцтэй өмд", "Дунд өндрийн спортын гутал", "Малгай эсвэл чихэвч"]
+    },
+    {
+      "icon": "🎽",
+      "style": "Спортын хэв маяг",
+      "tag": "Sport",
+      "desc": "Идэвхтэй хөдөлгөөн, дасгал хийхэд тохирсон практик хэв маяг. Агааржуулалт сайтай, уян материалаар хийсэн хувцас тохиромжтой.",
+      "pieces": ["Уян нийлэг эдийн спорт цамц", "Tight эсвэл jogger спорт өмд", "Спортын гутал", "Спортын малгай эсвэл толгойн боолт"]
+    }
+  ]
+}`;
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:2000,
+      messages:[{
+        role:'user',
+        content:[
+          { type:'image', source:{ type:'base64', media_type:'image/jpeg', data:base64Data }},
+          { type:'text', text:prompt }
+        ]
+      }]
+    })
+  });
+
+  if(!response.ok){
+    const err=await response.json();
+    throw new Error(err.error?.message||'API алдаа гарлаа');
+  }
+
+  const data=await response.json();
+  const text=data.content.map(c=>c.text||'').join('');
+  const clean=text.replace(/```json|```/g,'').trim();
+
+  let result;
+  try {
+    result = JSON.parse(clean);
+  } catch(e) {
+    const match=clean.match(/\{[\s\S]*\}/);
+    if(match) result = JSON.parse(match[0]);
+    else throw new Error('Хариу задлахад алдаа гарлаа');
+  }
+
+  // Fallback: if height/weight missing, estimate from sizes
+  if(!result.measurements) result.measurements = {};
+  if(!result.measurements.height) result.measurements.height = 170;
+  if(!result.measurements.weight) {
+    const h = result.measurements.height / 100;
+    const bmi = result.measurements.bmi || 22;
+    result.measurements.weight = Math.round(bmi * h * h);
+  }
+  if(!result.measurements.bmi) {
+    const h = result.measurements.height / 100;
+    result.measurements.bmi = +((result.measurements.weight / (h*h)).toFixed(1));
+  }
+
+  // Normalize body type key
+  if(!result.bodyTypeMongolian && result.bodyTypeMonglian){
+    result.bodyTypeMongolian = result.bodyTypeMonglian;
+  }
+
+  return result;
+}
+
+// ===== DISPLAY RESULTS =====
+function displayResults(r, height){
+  // Body type
+  document.getElementById('bodyCard').classList.add('filled');
+  document.getElementById('silhouetteIcon').textContent = r.silhouetteEmoji || '🧍';
+  document.getElementById('bodyTypeName').textContent = r.bodyTypeMongolian || r.bodyTypeMonglian || r.bodyType || 'Тодорхойлогдлоо';
+  document.getElementById('bodyTypeDesc').textContent = r.bodyTypeDesc || '';
+
+  // Sizes
+  const s = r.sizes || {};
+  setSize('shirt',  s.shirt  || s.top);
+  setSize('pants',  s.pants  || s.bottom);
+  setSize('jacket', s.jacket || s.outerwear);
+
+  // Outfits
+  if(r.outfits && r.outfits.length){
+    const grid = document.getElementById('outfitGrid');
+    grid.innerHTML = '';
+    r.outfits.forEach((o, i) => {
+      const div = document.createElement('div');
+      div.className = 'outfit-item active';
+      div.style.animationDelay = (i * 0.1) + 's';
+      const pieces = (o.pieces||[]).map(p=>`<span class="outfit-piece">• ${p}</span>`).join('');
+      div.innerHTML = `
+        <div class="outfit-item-left">${o.icon||'👔'}</div>
+        <div class="outfit-item-body">
+          <div class="outfit-item-title">
+            ${o.style}
+            ${o.tag ? `<span class="outfit-tag">${o.tag}</span>` : ''}
+          </div>
+          <div class="outfit-item-desc">${o.desc}</div>
+          ${pieces ? `<div class="outfit-pieces">${pieces}</div>` : ''}
+        </div>`;
+      grid.appendChild(div);
+    });
+    document.getElementById('outfitSection').classList.add('filled');
+  }
+
+  keypointCanvas.style.display = 'block';
+}
+function setSize(id, value, icon){
+  if(!value) return;
+  const card = document.getElementById('sc-'+id);
+  const val  = document.getElementById('sv-'+id);
+  const sub  = document.getElementById('ss-'+id);
+  if(!card||!val) return;
+  card.classList.add('filled');
+  val.textContent = value;
+
+  // Friendly subtitle per type
+  const subtitles = {
+    shirt:  sizeGuide('shirt', value),
+    pants:  sizeGuide('pants', value),
+    jacket: sizeGuide('jacket', value),
+  };
+  if(sub) sub.textContent = subtitles[id] || '';
+}
+
+function sizeGuide(type, val){
+  const guides = {
+    shirt:  { XS:'Цээж 80–84 см', S:'Цээж 84–88 см', M:'Цээж 88–96 см', L:'Цээж 96–104 см', XL:'Цээж 104–112 см', XXL:'Цээж 112+ см' },
+    jacket: { XS:'Мөр 36–38 см', S:'Мөр 38–40 см', M:'Мөр 40–44 см', L:'Мөр 44–48 см', XL:'Мөр 48–52 см', XXL:'Мөр 52+ см' },
+    pants:  { XS:'Талий 60–66 см', S:'Талий 66–74 см', M:'Талий 74–82 см', L:'Талий 82–90 см', XL:'Талий 90–98 см', XXL:'Талий 98+ см' },
+  };
+  return guides[type]?.[val] || '';
+}
+
+// ===== DRAW BODY SKELETON =====
+function drawBodyPoints(canvas, w, h, result){
+  canvas.width=w; canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+
+  // Estimated keypoints relative to image
+  const pts = [
+    [0.5, 0.08],   // head top
+    [0.5, 0.18],   // neck
+    [0.35, 0.28],  // left shoulder
+    [0.65, 0.28],  // right shoulder
+    [0.5, 0.50],   // waist
+    [0.38, 0.55],  // left hip
+    [0.62, 0.55],  // right hip
+    [0.35, 0.75],  // left knee
+    [0.65, 0.75],  // right knee
+    [0.35, 0.95],  // left ankle
+    [0.65, 0.95],  // right ankle
+  ];
+
+  const connections = [
+    [0,1],[1,2],[1,3],[2,4],[3,4],[4,5],[4,6],[5,7],[6,8],[7,9],[8,10]
+  ];
+
+  // Draw connections
+  ctx.strokeStyle='rgba(0,245,200,0.5)';
+  ctx.lineWidth=1.5;
+  connections.forEach(([a,b])=>{
+    ctx.beginPath();
+    ctx.moveTo(pts[a][0]*w, pts[a][1]*h);
+    ctx.lineTo(pts[b][0]*w, pts[b][1]*h);
+    ctx.stroke();
+  });
+
+  // Draw points
+  pts.forEach(([x,y])=>{
+    ctx.beginPath();
+    ctx.arc(x*w, y*h, 4, 0, Math.PI*2);
+    ctx.fillStyle='rgba(0,245,200,0.8)';
+    ctx.fill();
+    ctx.strokeStyle='rgba(0,245,200,0.3)';
+    ctx.lineWidth=2;
+    ctx.stroke();
+  });
+}
+
+// ===== DEMO SCAN (no camera) =====
+async function demoScan(){
+  const overlay=document.getElementById('scanOverlay');
+  const analyzing=document.getElementById('analyzingOverlay');
+
+  ['autoHeight','autoWeight','autoBMI'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.remove('detected');
+    el.classList.add('scanning');
+  });
+  document.getElementById('autoHeightVal').textContent='хэмжиж байна...';
+  document.getElementById('autoWeightVal').textContent='тооцоолж байна...';
+  document.getElementById('autoBMIVal').textContent='тооцоолж байна...';
+
+  overlay.classList.add('active');
+  setStatus('scanning','Жишиг скан хийж байна...');
+  document.getElementById('cameraWrap').classList.add('active');
+  await sleep(600);
+  overlay.classList.remove('active');
+  analyzing.style.display='flex';
+
+  const demoData = estimateDemo();
+  await sleep(2200);
+  analyzing.style.display='none';
+
+  ['autoHeight','autoWeight','autoBMI'].forEach(id=>{
+    document.getElementById(id).classList.remove('scanning');
+    document.getElementById(id).classList.add('detected');
+  });
+  document.getElementById('autoHeightVal').textContent=demoData.measurements.height+' см';
+  document.getElementById('autoWeightVal').textContent=demoData.measurements.weight+' кг';
+  const bmi=demoData.measurements.bmi;
+  document.getElementById('autoBMIVal').textContent=bmi+' — '+bmiLabel(bmi);
+
+  displayResults(demoData, demoData.measurements.height);
+  setStatus('ready','Жишиг скан дууслаа!');
+  drawBodyPoints(keypointCanvas, 640, 480, demoData);
+  startMusic();
+}
+
+// Demo estimation (simulated AI result)
+function estimateDemo(){
+  const heights=[162,168,174,178,183];
+  const h=heights[Math.floor(Math.random()*heights.length)];
+  let chest,waist,hip,shoulder,inseam,weight;
+  if(h<165){ chest=84;waist=70;hip=88;shoulder=38;inseam=70;weight=58; }
+  else if(h<172){ chest=90;waist=76;hip=94;shoulder=41;inseam=76;weight=68; }
+  else if(h<178){ chest=96;waist=82;hip=100;shoulder=44;inseam=82;weight=76; }
+  else { chest=102;waist=88;hip=106;shoulder=47;inseam=88;weight=85; }
+
+  const bmi=+(weight/((h/100)**2)).toFixed(1);
+
+  const types=[
+    {t:'Rectangle', mn:'Тэгш өнцөгт',        desc:'Мөр болон ширгэ ойролцоо өргөнтэй, биеийн хэмжээ жигд байна. Бүтцэтэй хийцтэй хувцас болон давхарлан өмсөх хэв маяг сайн тохирно.', e:'🧍'},
+    {t:'Inverted Triangle', mn:'Урвуу гурвалжин', desc:'Өргөн мөртэй, нарийн ширгэтэй биеийн төрх. Доод хэсгийг өргөсгөсөн хийцтэй өмд болон V хэлбэрийн цамц тохиромжтой.', e:'🏋️'},
+    {t:'Triangle',         mn:'Гурвалжин',      desc:'Нарийн мөртэй, өргөн ширгэтэй биеийн төрх. Дээд хэсгийг тодотгох хийцтэй хувцас, дэвжээтэй мөртэй цамц сайн тохирно.', e:'🧎'},
+  ];
+  const pick=types[Math.floor(Math.random()*types.length)];
+
+  let shirt, jacket, pants;
+  if(chest<88){shirt='S';jacket='S';pants='S';}
+  else if(chest<96){shirt='M';jacket='M';pants='M';}
+  else if(chest<104){shirt='L';jacket='L';pants='L';}
+  else{shirt='XL';jacket='XL';pants='XL';}
+
+  return {
+    bodyType:pick.t, bodyTypeMongolian:pick.mn, bodyTypeDesc:pick.desc, silhouetteEmoji:pick.e,
+    measurements:{height:h,weight,bmi,chest,waist,hip,shoulder,inseam},
+    sizes:{shirt, pants, jacket},
+    outfits:[
+      {icon:'👕', style:'Өдөр тутмын хэв маяг', tag:'Casual',
+       desc:`Өдөр тутмын амьдралд тохирсон чөлөөтэй хэв маяг. Энгийн өнгийн ${shirt} цамц, шулуун өмдтэй хослуулбал гоё харагдана.`,
+       pieces:['Цагаан эсвэл саарал энгийн цамц','Шулуун хийцтэй хар өмд','Цагаан спортын гутал','Хөнгөн дотуур куртка']},
+      {icon:'👔', style:'Ажлын хэв маяг', tag:'Office',
+       desc:`Ажлын орчинд итгэлтэй, ухаалаг харагдахад тохирсон ${jacket} хэмжээний хувцас. Нарийн зүсэлт биеийг гоёмсог харагдуулна.`,
+       pieces:['Цагаан дотуур цамц','Нарийн зүсэлттэй блейзер','Зуун нугалаасгүй хар өмд','Арьсан гутал']},
+      {icon:'🧥', style:'Гудамжны хэв маяг', tag:'Street',
+       desc:'Орчин үеийн хотын залуучуудад тохирсон өргөн хийцтэй хэв маяг. Тод өнгийн нэмэлт дагалдахуур биеийн онцлогийг тодотгоно.',
+       pieces:['Oversized худик эсвэл цамц','Өргөн хийцтэй өмд','Дунд өндрийн спортын гутал','Малгай эсвэл чихэвч']},
+      {icon:'🎽', style:'Спортын хэв маяг', tag:'Sport',
+       desc:`Идэвхтэй хөдөлгөөн, дасгал хийхэд тохирсон ${shirt} хэмжээний уян хувцас. Агааржуулалт сайтай материал тав тухыг хангана.`,
+       pieces:['Уян нийлэг эдийн спорт цамц','Jogger спорт өмд','Спортын гутал','Спортын малгай']},
+    ]
+  };
+}
+
+// Hide analyzing on escape
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') document.getElementById('analyzingOverlay').style.display='none';
+});
+</script>
+</body>
+</html>
